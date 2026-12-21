@@ -1,0 +1,522 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mysql"
+  url      = env("DATABASE_URL")
+}
+
+enum UserRole {
+  super_admin
+  dept_admin
+  faculty
+  student
+}
+
+enum StudentStatus {
+  active
+  pending
+  suspended
+  graduated
+}
+
+enum MaterialCategory {
+  lecture_notes
+  practical_manual
+  question_paper
+  syllabus
+  reference
+}
+
+enum SubmissionStatus {
+  submitted
+  late
+  evaluated
+}
+
+enum NoticeCategory {
+  general
+  exam
+  academic
+  event
+  department
+}
+
+enum NotificationType {
+  notice
+  assignment
+  exam
+  evaluation
+  system
+}
+
+enum CalendarEventType {
+  holiday
+  exam
+  term_start
+  term_end
+  event
+  submission
+}
+
+enum EnquiryStatus {
+  new
+  in_progress
+  resolved
+}
+
+enum ChatRole {
+  user
+  assistant
+}
+
+model Department {
+  id               String   @id @default(cuid())
+  code             String   @unique @db.VarChar(16)
+  name             String   @db.VarChar(120)
+  shortDescription String   @default("") @db.Text
+  description      String   @default("") @db.Text
+  vision           String   @default("") @db.Text
+  mission          Json?
+  hodName          String?  @db.VarChar(120)
+  intake           Int      @default(60)
+  laboratories     Json?
+  achievements     Json?
+  image            String?
+  isActive         Boolean  @default(true)
+  createdById      String?
+  updatedById      String?
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  users            User[]
+  students         Student[]
+  faculty          Faculty[]
+  courses          Course[]
+  subjects         Subject[]
+  syllabi          Syllabus[]
+  materials        StudyMaterial[]
+  assignments      Assignment[]
+  submissions      AssignmentSubmission[]
+  notices          Notice[]
+  notifications    Notification[]
+  examTimetables   ExamTimetable[]
+  calendarEvents   AcademicCalendar[]
+  activityLogs     ActivityLog[]
+  chatHistories    ChatHistory[]
+
+  @@index([code])
+}
+
+model User {
+  id                      String    @id @default(cuid())
+  name                    String    @db.VarChar(120)
+  email                   String    @unique @db.VarChar(160)
+  password                String    @db.VarChar(255)
+  role                    UserRole  @default(student)
+  departmentId            String?
+  phone                   String?   @db.VarChar(30)
+  avatar                  String?
+  isActive                Boolean   @default(true)
+  isApproved              Boolean   @default(true)
+  resetPasswordToken      String?
+  resetPasswordExpires    DateTime?
+  lastLogin               DateTime?
+  notificationPreferences Json?
+  createdAt               DateTime  @default(now())
+  updatedAt               DateTime  @updatedAt
+
+  department              Department?      @relation(fields: [departmentId], references: [id], onDelete: SetNull)
+  studentProfile          Student?
+  facultyProfile          Faculty?
+  uploadedMaterials       StudyMaterial[]
+  createdAssignments      Assignment[]     @relation("AssignmentCreator")
+  publishedNotices        Notice[]
+  notifications           Notification[]   @relation("NotificationRecipient")
+  activityLogs            ActivityLog[]
+  chatHistories           ChatHistory[]
+  readNotifications       NotificationRead[]
+
+  @@index([email])
+  @@index([role])
+  @@index([departmentId])
+}
+
+model Student {
+  id            String        @id @default(cuid())
+  userId        String        @unique
+  enrollmentNo  String        @unique @db.VarChar(60)
+  rollNo        String        @default("") @db.VarChar(40)
+  departmentId  String
+  semester      Int           @default(1)
+  academicYear  String        @default("2026-27") @db.VarChar(20)
+  admissionYear Int           @default(2024)
+  gender        String?
+  dob           DateTime?
+  address       String?       @db.Text
+  guardianName  String?
+  guardianPhone String?
+  status        StudentStatus @default(pending)
+  createdById   String?
+  updatedById   String?
+  createdAt     DateTime      @default(now())
+  updatedAt     DateTime      @updatedAt
+
+  user          User                   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  department    Department             @relation(fields: [departmentId], references: [id], onDelete: Restrict)
+  submissions   AssignmentSubmission[]
+
+  @@index([enrollmentNo])
+  @@index([departmentId])
+  @@index([semester])
+  @@index([status])
+}
+
+model Faculty {
+  id              String    @id @default(cuid())
+  userId          String    @unique
+  employeeId      String    @unique @db.VarChar(60)
+  departmentId    String
+  designation     String    @db.VarChar(100)
+  qualification   String    @default("M.E. / M.Tech") @db.VarChar(120)
+  specialization  String?
+  experienceYears Int       @default(0)
+  joiningDate     DateTime?
+  bio             String?   @db.Text
+  isActive        Boolean   @default(true)
+  createdById     String?
+  updatedById     String?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  user            User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  department      Department @relation(fields: [departmentId], references: [id], onDelete: Restrict)
+  subjects        Subject[]
+  assignments     Assignment[]
+
+  @@index([employeeId])
+  @@index([departmentId])
+}
+
+model Course {
+  id             String     @id @default(cuid())
+  code           String     @unique @db.VarChar(40)
+  title          String     @db.VarChar(160)
+  departmentId   String
+  durationYears  Int        @default(3)
+  totalSemesters Int        @default(6)
+  scheme         String     @default("MSBTE K-Scheme") @db.VarChar(80)
+  description    String     @default("") @db.Text
+  isActive       Boolean    @default(true)
+  createdById    String?
+  updatedById    String?
+  createdAt      DateTime   @default(now())
+  updatedAt      DateTime   @updatedAt
+
+  department     Department @relation(fields: [departmentId], references: [id], onDelete: Cascade)
+
+  @@index([departmentId])
+}
+
+model Subject {
+  id           String     @id @default(cuid())
+  code         String     @unique @db.VarChar(40)
+  name         String     @db.VarChar(160)
+  departmentId String
+  semester     Int
+  credits      Int        @default(4)
+  description  String     @default("") @db.Text
+  facultyId    String?
+  syllabusUrl  String?
+  isActive     Boolean    @default(true)
+  createdById  String?
+  updatedById  String?
+  createdAt    DateTime   @default(now())
+  updatedAt    DateTime   @updatedAt
+
+  department     Department      @relation(fields: [departmentId], references: [id], onDelete: Cascade)
+  faculty        Faculty?        @relation(fields: [facultyId], references: [id], onDelete: SetNull)
+  syllabi        Syllabus[]
+  materials      StudyMaterial[]
+  assignments    Assignment[]
+  examTimetables ExamTimetable[]
+
+  @@index([departmentId])
+  @@index([semester])
+}
+
+model Syllabus {
+  id           String     @id @default(cuid())
+  title        String     @db.VarChar(200)
+  departmentId String
+  semester     Int
+  subjectId    String?
+  scheme       String     @default("MSBTE K-Scheme")
+  fileUrl      String
+  fileName     String
+  fileSize     Int?
+  academicYear String     @default("2026-27")
+  createdById  String?
+  updatedById  String?
+  createdAt    DateTime   @default(now())
+  updatedAt    DateTime   @updatedAt
+
+  department   Department @relation(fields: [departmentId], references: [id], onDelete: Cascade)
+  subject      Subject?   @relation(fields: [subjectId], references: [id], onDelete: SetNull)
+
+  @@index([departmentId])
+  @@index([semester])
+}
+
+model StudyMaterial {
+  id            String           @id @default(cuid())
+  title         String           @db.VarChar(200)
+  description   String           @default("") @db.Text
+  category      MaterialCategory @default(lecture_notes)
+  departmentId  String
+  semester      Int
+  subjectId     String?
+  fileUrl       String
+  fileName      String
+  fileType      String           @default("application/pdf")
+  fileSize      Int              @default(0)
+  downloadCount Int              @default(0)
+  uploadedById  String
+  createdAt     DateTime         @default(now())
+  updatedAt     DateTime         @updatedAt
+
+  department    Department       @relation(fields: [departmentId], references: [id], onDelete: Cascade)
+  subject       Subject?         @relation(fields: [subjectId], references: [id], onDelete: SetNull)
+  uploadedBy    User             @relation(fields: [uploadedById], references: [id], onDelete: Cascade)
+
+  @@index([departmentId])
+  @@index([semester])
+  @@index([category])
+  @@index([subjectId])
+}
+
+model Assignment {
+  id                  String   @id @default(cuid())
+  title               String   @db.VarChar(200)
+  description         String   @db.Text
+  departmentId        String
+  semester            Int
+  subjectId           String
+  facultyId           String?
+  dueDate             DateTime
+  maxMarks            Int      @default(20)
+  allowLateSubmission Boolean  @default(false)
+  attachmentUrl       String?
+  attachmentName      String?
+  createdById         String
+  updatedById         String?
+  createdAt           DateTime @default(now())
+  updatedAt           DateTime @updatedAt
+
+  department          Department             @relation(fields: [departmentId], references: [id], onDelete: Cascade)
+  subject             Subject                @relation(fields: [subjectId], references: [id], onDelete: Cascade)
+  faculty             Faculty?               @relation(fields: [facultyId], references: [id], onDelete: SetNull)
+  createdBy           User                   @relation("AssignmentCreator", fields: [createdById], references: [id], onDelete: Cascade)
+  submissions         AssignmentSubmission[]
+
+  @@index([departmentId])
+  @@index([semester])
+  @@index([dueDate])
+}
+
+model AssignmentSubmission {
+  id            String           @id @default(cuid())
+  assignmentId  String
+  studentId     String
+  departmentId  String
+  fileUrl       String
+  fileName      String
+  remarks       String?          @db.Text
+  status        SubmissionStatus @default(submitted)
+  marks         Float?
+  feedback      String?          @db.Text
+  evaluatedById String?
+  evaluatedAt   DateTime?
+  submittedAt   DateTime         @default(now())
+  createdAt     DateTime         @default(now())
+  updatedAt     DateTime         @updatedAt
+
+  assignment    Assignment       @relation(fields: [assignmentId], references: [id], onDelete: Cascade)
+  student       Student          @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  department    Department       @relation(fields: [departmentId], references: [id], onDelete: Cascade)
+
+  @@unique([assignmentId, studentId])
+  @@index([departmentId])
+  @@index([status])
+}
+
+model Notice {
+  id             String         @id @default(cuid())
+  title          String         @db.VarChar(200)
+  content        String         @db.Text
+  category       NoticeCategory @default(general)
+  departmentId   String?
+  isPublic       Boolean        @default(true)
+  isPinned       Boolean        @default(false)
+  attachmentUrl  String?
+  attachmentName String?
+  publishedById  String
+  createdAt      DateTime       @default(now())
+  updatedAt      DateTime       @updatedAt
+
+  department     Department?    @relation(fields: [departmentId], references: [id], onDelete: SetNull)
+  publishedBy    User           @relation(fields: [publishedById], references: [id], onDelete: Cascade)
+
+  @@index([departmentId])
+  @@index([category])
+  @@index([isPublic])
+}
+
+model Notification {
+  id           String           @id @default(cuid())
+  recipientId  String?
+  departmentId String?
+  semester     Int?
+  title        String           @db.VarChar(200)
+  message      String           @db.Text
+  type         NotificationType @default(notice)
+  link         String?
+  createdAt    DateTime         @default(now())
+  updatedAt    DateTime         @updatedAt
+
+  recipient    User?              @relation("NotificationRecipient", fields: [recipientId], references: [id], onDelete: Cascade)
+  department   Department?        @relation(fields: [departmentId], references: [id], onDelete: SetNull)
+  reads        NotificationRead[]
+
+  @@index([recipientId])
+  @@index([departmentId])
+}
+
+model NotificationRead {
+  id             String       @id @default(cuid())
+  notificationId String
+  userId         String
+  readAt         DateTime     @default(now())
+
+  notification   Notification @relation(fields: [notificationId], references: [id], onDelete: Cascade)
+  user           User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([notificationId, userId])
+}
+
+model ExamTimetable {
+  id              String     @id @default(cuid())
+  examName        String     @db.VarChar(200)
+  term            String     @default("Winter 2026-27") @db.VarChar(80)
+  departmentId    String
+  semester        Int
+  subjectId       String
+  examDate        DateTime
+  startTime       String     @db.VarChar(30)
+  endTime         String     @db.VarChar(30)
+  venue           String     @default("Main Examination Hall") @db.VarChar(120)
+  timetablePdfUrl String?
+  createdById     String
+  updatedById     String?
+  createdAt       DateTime   @default(now())
+  updatedAt       DateTime   @updatedAt
+
+  department      Department @relation(fields: [departmentId], references: [id], onDelete: Cascade)
+  subject         Subject    @relation(fields: [subjectId], references: [id], onDelete: Cascade)
+
+  @@index([departmentId])
+  @@index([semester])
+  @@index([examDate])
+  @@index([term])
+}
+
+model AcademicCalendar {
+  id           String            @id @default(cuid())
+  title        String            @db.VarChar(200)
+  description  String?           @db.Text
+  eventType    CalendarEventType @default(event)
+  startDate    DateTime
+  endDate      DateTime?
+  academicYear String            @default("2026-27") @db.VarChar(20)
+  departmentId String?
+  createdById  String?
+  createdAt    DateTime          @default(now())
+  updatedAt    DateTime          @updatedAt
+
+  department   Department?       @relation(fields: [departmentId], references: [id], onDelete: SetNull)
+
+  @@index([startDate])
+}
+
+model Enquiry {
+  id         String        @id @default(cuid())
+  name       String        @db.VarChar(120)
+  email      String        @db.VarChar(160)
+  phone      String?       @db.VarChar(30)
+  subject    String        @db.VarChar(200)
+  message    String        @db.Text
+  status     EnquiryStatus @default(new)
+  adminNotes String?       @db.Text
+  createdAt  DateTime      @default(now())
+  updatedAt  DateTime      @updatedAt
+
+  @@index([status])
+}
+
+model ActivityLog {
+  id           String      @id @default(cuid())
+  userId       String?
+  userName     String?     @db.VarChar(120)
+  userRole     String?     @db.VarChar(40)
+  departmentId String?
+  action       String      @db.VarChar(60)
+  resource     String      @db.VarChar(80)
+  details      String?     @db.Text
+  ipAddress    String?     @db.VarChar(64)
+  createdAt    DateTime    @default(now())
+
+  user         User?       @relation(fields: [userId], references: [id], onDelete: SetNull)
+  department   Department? @relation(fields: [departmentId], references: [id], onDelete: SetNull)
+
+  @@index([userId])
+  @@index([departmentId])
+}
+
+model SystemSetting {
+  id          String   @id @default(cuid())
+  key         String   @unique @db.VarChar(100)
+  value       Json
+  description String?
+  updatedById String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+model ChatHistory {
+  id           String        @id @default(cuid())
+  userId       String
+  departmentId String?
+  title        String        @default("New Conversation") @db.VarChar(200)
+  createdAt    DateTime      @default(now())
+  updatedAt    DateTime      @updatedAt
+
+  user         User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  department   Department?   @relation(fields: [departmentId], references: [id], onDelete: SetNull)
+  messages     ChatMessage[]
+
+  @@index([userId])
+}
+
+model ChatMessage {
+  id        String      @id @default(cuid())
+  sessionId String
+  role      ChatRole
+  content   String      @db.Text
+  sources   Json?
+  timestamp DateTime    @default(now())
+
+  session   ChatHistory @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+
+  @@index([sessionId])
+}
